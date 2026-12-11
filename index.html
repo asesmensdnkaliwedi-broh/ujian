@@ -46,13 +46,13 @@ function loginView(){$('#app').innerHTML=`<div class="card login"><div class="lo
 <label>Nama User</label><input id="nm" autocomplete="username"><label>Kode Sekolah</label><input id="ks"><label>Password</label><input id="pw" type="password" autocomplete="current-password">
 <label style="display:flex;gap:8px;align-items:center;font-weight:500"><input id="reg" type="checkbox" style="width:auto" onchange="$('#rg').style.display=this.checked?'block':'none'"> Belum punya akun (daftarkan saya)</label>
 <div id="rg" style="display:none"><label>Kode Pendaftaran (dari admin sekolah)</label><input id="kd"></div>
-<div class="row"><button id="bt" style="width:100%" onclick="login()">Masuk</button></div></div>`}
+<div class="row"><button id="bt" style="width:100%" onclick="login()">Masuk</button></div><p style="text-align:center;margin:14px 0 0"><a href="#" onclick="adminLoginView();return false">🔐 Masuk sebagai Super User</a></p></div>`}
 async function login(){const nama=$('#nm').value.trim(),kode=$('#ks').value.trim().toUpperCase(),pw=$('#pw').value;
 if(!nama||!kode||!pw)return toast('Lengkapi semua kolom');$('#bt').disabled=true;
 try{if($('#reg').checked){await api({act:'daftar',nama,kode,pw,reg:$('#kd').value.trim()});toast('Akun dibuat ✔')}
 await api({act:'login',nama,kode,pw});U={nama,kode,pw};sessionStorage.setItem('u',JSON.stringify(U));appView()}
 catch(e){toast(e.message);$('#bt').disabled=false}}
-function logout(){sessionStorage.removeItem('u');U=null;loginView()}
+function logout(){sessionStorage.removeItem('u');sessionStorage.removeItem('a');U=null;A=null;loginView()}
 function appView(){$('#app').innerHTML=`<div class="hd"><div><h2>🎓 Panel Proktor</h2><small>👤 ${esc(U.nama)} • Kode Sekolah: <b>${esc(U.kode)}</b></small></div><button onclick="logout()">Keluar</button></div>
 <div class="tabs">${Object.entries(T).map(([k,v])=>`<button id="t_${k}" onclick="show('${k}')">${v.l}</button>`).join('')}</div><div id="body"></div>`;show(tab)}
 async function show(t){tab=t;q='';document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.id=='t_'+t));
@@ -73,5 +73,17 @@ try{rows.push(...(await api({act:'add',tabel:tab,items:[o]})).items);toast('Ters
 async function bulk(){const n=[];$('#bulk').value.split('\n').forEach(l=>{const p=l.split(/\t|;/).map(s=>s.trim());if(p.length>=3&&p[2])n.push({kelas:p[0],nisn:p[1],nama:p[2]})});
 if(!n.length)return toast('Format tidak terbaca');try{rows.push(...(await api({act:'add',tabel:'siswa',items:n})).items);toast(n.length+' siswa diimpor ✔');render()}catch(x){toast(x.message)}}
 async function del(id){if(!confirm('Hapus data ini?'))return;try{await api({act:'del',tabel:tab,id});rows=rows.filter(r=>r.id!=id);render2()}catch(x){toast(x.message)}}
-U?appView():loginView();
+let A=JSON.parse(sessionStorage.getItem('a')||'null'),AL=[];
+const aapi=o=>api({au:A?.au,ap:A?.ap,...o});
+function adminLoginView(){$('#app').innerHTML=`<div class="card login"><div class="logo">🛡️</div><h1 style="text-align:center">Super User</h1><label>Username</label><input id="au"><label>Password</label><input id="ap" type="password"><div class="row"><button style="width:100%" onclick="adminLogin()">Masuk</button></div><p style="text-align:center;margin:14px 0 0"><a href="#" onclick="loginView();return false">← Login Proktor</a></p></div>`}
+async function adminLogin(){const au=$('#au').value.trim(),ap=$('#ap').value;try{await api({act:'a_login',au,ap});A={au,ap};sessionStorage.setItem('a',JSON.stringify(A));adminView()}catch(e){toast(e.message)}}
+async function adminView(){$('#app').innerHTML=`<div class="hd"><div><h2>🛡️ Super User</h2><small>Kelola akun proktor</small></div><button onclick="logout()">Keluar</button></div>
+<div class="card"><h2>➕ Tambah Proktor</h2><div class="grid"><div><label>Nama User</label><input id="an"></div><div><label>Kode Sekolah</label><input id="ak"></div><div><label>Password</label><input id="apw"></div></div><div class="row"><button onclick="aAdd()">Simpan</button></div></div>
+<div class="card"><h2>👥 Daftar Proktor</h2><div class="tw" id="atb"><div class="empty">⏳ Memuat...</div></div></div>`;aLoad()}
+async function aLoad(){try{AL=(await aapi({act:'a_list'})).rows;aRender()}catch(e){toast(e.message);if(/super/i.test(e.message))logout()}}
+function aRender(){$('#atb').innerHTML=AL.length?`<table><tr><th>Nama User</th><th>Kode Sekolah</th><th></th></tr>${AL.map((r,i)=>`<tr><td>${esc(r.nama)}</td><td>${esc(r.kode)}</td><td style="white-space:nowrap"><button class="s" style="padding:6px 12px;font-size:13px" onclick="aReset(${i})">Reset Password</button> <button class="d" onclick="aDel(${i})">Hapus</button></td></tr>`).join('')}</table>`:'<div class="empty">Belum ada proktor</div>'}
+async function aAdd(){try{await aapi({act:'a_add',nama:$('#an').value,kode:$('#ak').value,pw:$('#apw').value});toast('Proktor ditambahkan ✔');adminView()}catch(e){toast(e.message)}}
+async function aReset(i){const r=AL[i],pw=prompt('Password baru untuk '+r.nama+' ('+r.kode+'):');if(!pw)return;try{await aapi({act:'a_reset',nama:r.nama,kode:r.kode,pw});toast('Password diganti ✔')}catch(e){toast(e.message)}}
+async function aDel(i){const r=AL[i];if(!confirm('Hapus akun '+r.nama+' ('+r.kode+')? Data sekolah tetap aman.'))return;try{await aapi({act:'a_del',nama:r.nama,kode:r.kode});toast('Akun dihapus ✔');aLoad()}catch(e){toast(e.message)}}
+U?appView():A?adminView():loginView();
 </script></body></html>
