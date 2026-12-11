@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aplikasi Proktor Ujian</title>
+<style>
+:root{--p:#6c5ce7;--q:#00cec9;--o:#ff9f43;--bg:#f1f5ff;--t:#2d3436;--m:#636e72;--b:#e3e8f5;--r:#ff6b6b;--g:#00b894}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Segoe UI,Roboto,sans-serif;background:linear-gradient(135deg,#e9e4ff,#dffcff 60%,#fff3e0);min-height:100vh;color:var(--t)}
+.wrap{max-width:980px;margin:0 auto;padding:16px}
+.card{background:#fff;border-radius:20px;padding:20px;box-shadow:0 8px 30px rgba(108,92,231,.12);margin-bottom:16px}
+h1,h2{margin:0 0 8px}label{display:block;font-size:13px;font-weight:600;color:var(--m);margin:10px 0 4px}
+input,textarea,select{width:100%;padding:11px 13px;border:2px solid var(--b);border-radius:12px;font:inherit;background:#fff}
+input:focus,textarea:focus{outline:none;border-color:var(--p)}
+button{border:0;border-radius:12px;padding:11px 18px;font:inherit;font-weight:700;cursor:pointer;color:#fff;background:linear-gradient(135deg,var(--p),#a29bfe)}
+button.s{background:#fff;color:var(--p);border:2px solid var(--b)}button.d{background:var(--r);padding:6px 12px;font-size:13px}
+button:disabled{opacity:.5}
+.login{max-width:420px;margin:7vh auto}.logo{font-size:46px;text-align:center}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:linear-gradient(135deg,var(--p),var(--q));color:#fff;border-radius:20px;padding:16px 20px;margin-bottom:16px}
+.hd small{opacity:.9}.hd button{background:rgba(255,255,255,.22)}
+.tabs{display:flex;gap:8px;overflow-x:auto;margin-bottom:16px;padding-bottom:4px}
+.tabs button{background:#fff;color:var(--t);white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,.06)}
+.tabs button.on{background:linear-gradient(135deg,var(--o),#feca57);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 14px}
+.tw{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}
+th{background:#f3f0ff;color:var(--p);text-align:left;padding:10px;white-space:nowrap}td{padding:10px;border-bottom:1px solid var(--b)}
+a{color:var(--p);font-weight:700}.row{display:flex;gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap}
+.hint{font-size:12px;color:var(--m)}.empty{text-align:center;color:var(--m);padding:24px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--t);color:#fff;padding:12px 20px;border-radius:14px;display:none;z-index:9;max-width:90%}
+dialog{border:0;border-radius:20px;padding:22px;max-width:440px;width:92%}dialog::backdrop{background:rgba(0,0,0,.4)}
+.gear{position:fixed;top:12px;right:12px;width:44px;height:44px;padding:0;border-radius:50%;font-size:20px}
+</style></head><body>
+<div class="wrap" id="app"></div><div id="toast"></div>
+<dialog id="cfg"><h2>⚙️ Koneksi GitHub</h2>
+<label>Repository (contoh: sekolahku/ujian)</label><input id="c_repo">
+<label>Branch</label><input id="c_br" value="main">
+<label>Token GitHub (izin: Contents – Read & Write)</label><input id="c_tok" type="password">
+<p class="hint">Token hanya disimpan di perangkat ini.</p>
+<div class="row"><button onclick="saveCfg()">Simpan</button><button class="s" onclick="cfg.close()">Batal</button></div></dialog>
+<script>
+const T={
+siswa:{l:'👩‍🎓 Daftar Siswa',f:[['kelas','Kelas'],['nisn','NISN'],['nama','Nama Siswa']]},
+soal:{l:'📝 Link Soal',f:[['mapel','Mata Pelajaran'],['kelas','Kelas'],['link','Link Soal','url']]},
+jawaban:{l:'✅ Link Jawaban',f:[['mapel','Mata Pelajaran'],['kelas','Kelas'],['link','Link Jawaban','url']]},
+jadwal:{l:'📅 Jadwal Asesmen',f:[['mapel','Mata Pelajaran'],['kelas','Kelas'],['mulai','Waktu Mulai','datetime-local'],['selesai','Waktu Selesai','datetime-local'],['link','Link Soal','url']]}};
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const C=()=>JSON.parse(localStorage.getItem('gh')||'{}'),H=()=>({Authorization:'Bearer '+C().token,Accept:'application/vnd.github+json'});
+const enc=s=>btoa(unescape(encodeURIComponent(s))),dec=s=>decodeURIComponent(escape(atob(s.replace(/\n/g,''))));
+let U=JSON.parse(sessionStorage.getItem('u')||'null'),tab='siswa',rows=[],q='';
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.i);toast.i=setTimeout(()=>t.style.display='none',3500)}
+async function load(n){const c=C();if(!c.token||!c.repo)throw Error('Atur koneksi GitHub dulu (tombol ⚙️).');
+const r=await fetch(`https://api.github.com/repos/${c.repo}/contents/data/${n}.json?ref=${c.branch||'main'}&t=${Date.now()}`,{headers:H()});
+if(r.status==404)return{data:[],sha:null};if(!r.ok)throw Error('GitHub error '+r.status+' – periksa repo & token');
+const j=await r.json();return{data:JSON.parse(dec(j.content)),sha:j.sha}}
+async function mutate(n,fn){const{data,sha}=await load(n),nd=fn(data),c=C();
+const body='[\n'+nd.map(x=>JSON.stringify(x)).join(',\n')+'\n]';
+const r=await fetch(`https://api.github.com/repos/${c.repo}/contents/data/${n}.json`,{method:'PUT',headers:H(),body:JSON.stringify({message:'update '+n,content:enc(body),sha:sha||undefined,branch:c.branch||'main'})});
+if(!r.ok)throw Error('Gagal menyimpan ('+r.status+')');return nd}
+async function hash(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+function openCfg(){const c=C();$('#c_repo').value=c.repo||'';$('#c_br').value=c.branch||'main';$('#c_tok').value=c.token||'';cfg.showModal()}
+function saveCfg(){localStorage.setItem('gh',JSON.stringify({repo:$('#c_repo').value.trim(),branch:$('#c_br').value.trim()||'main',token:$('#c_tok').value.trim()}));cfg.close();toast('Koneksi disimpan ✔')}
+function loginView(){$('#app').innerHTML=`<button class="gear s" onclick="openCfg()">⚙️</button>
+<div class="card login"><div class="logo">🎓</div><h1 style="text-align:center">Login Proktor</h1><p class="hint" style="text-align:center">Asesmen Daring Sekolah</p>
+<label>Nama User</label><input id="nm" autocomplete="username"><label>Kode Sekolah</label><input id="ks"><label>Password</label><input id="pw" type="password" autocomplete="current-password">
+<label style="display:flex;gap:8px;align-items:center;font-weight:500"><input id="reg" type="checkbox" style="width:auto"> Belum punya akun (daftarkan saya)</label>
+<div class="row"><button style="width:100%" onclick="login()">Masuk</button></div></div>`}
+async function login(){const nm=$('#nm').value.trim(),ks=$('#ks').value.trim().toUpperCase(),pw=$('#pw').value;
+if(!nm||!ks||!pw)return toast('Lengkapi semua kolom');
+try{const h=await hash(pw),k=a=>a.nama.toLowerCase()==nm.toLowerCase()&&a.kode==ks;
+if($('#reg').checked){let dup=false;await mutate('proktor',d=>{if(d.some(k)){dup=true;return d}return[...d,{nama:nm,kode:ks,hash:h}]});if(dup)return toast('Akun sudah ada, silakan masuk');toast('Akun dibuat ✔')}
+else{const{data}=await load('proktor'),a=data.find(k);if(!a||a.hash!=h)return toast('Nama, kode sekolah, atau password salah')}
+U={nama:nm,kode:ks};sessionStorage.setItem('u',JSON.stringify(U));appView()}catch(e){toast(e.message)}}
+function logout(){sessionStorage.removeItem('u');U=null;loginView()}
+function appView(){$('#app').innerHTML=`<div class="hd"><div><h2>🎓 Panel Proktor</h2><small>👤 ${esc(U.nama)} • Kode Sekolah: <b>${esc(U.kode)}</b></small></div><div><button onclick="openCfg()">⚙️</button> <button onclick="logout()">Keluar</button></div></div>
+<div class="tabs">${Object.entries(T).map(([k,v])=>`<button id="t_${k}" onclick="show('${k}')">${v.l}</button>`).join('')}</div><div id="body"></div>`;show(tab)}
+async function show(t){tab=t;q='';document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.id=='t_'+t));
+$('#body').innerHTML='<div class="card empty">⏳ Memuat data...</div>';
+try{rows=(await load(t)).data.filter(x=>x.kode==U.kode)}catch(e){toast(e.message);rows=[]}render()}
+function cell(f,v){return f[2]=='url'?(v?`<a href="${esc(v)}" target="_blank" rel="noopener">Buka</a>`:''):f[2]=='datetime-local'?esc(String(v).replace('T',' ')):esc(v)}
+function render(){const d=T[tab],list=rows.filter(r=>JSON.stringify(r).toLowerCase().includes(q.toLowerCase()));
+$('#body').innerHTML=`<div class="card"><h2>${d.l}</h2><form onsubmit="add(event)"><div class="grid">
+<div><label>Kode Sekolah</label><input value="${esc(U.kode)}" disabled></div>
+${d.f.map(f=>`<div><label>${f[1]}</label><input name="${f[0]}" type="${f[2]||'text'}" required></div>`).join('')}</div>
+<div class="row"><button>➕ Simpan</button></div></form></div>
+${tab=='siswa'?`<div class="card"><h2>📋 Tempel dari Excel</h2><p class="hint">Tiap baris: Kelas ⇥ NISN ⇥ Nama (salin 3 kolom dari Excel lalu tempel di sini).</p><textarea id="bulk" rows="4"></textarea><div class="row"><button class="s" onclick="bulk()">Impor Banyak Siswa</button></div></div>`:''}
+<div class="card"><div class="row" style="margin:0 0 12px"><b>${list.length} data</b><input placeholder="🔍 Cari..." value="${esc(q)}" oninput="q=this.value;render2()" style="max-width:260px;margin-left:auto"></div><div class="tw" id="tb"></div></div>`;render2()}
+function render2(){const d=T[tab],list=rows.filter(r=>JSON.stringify(r).toLowerCase().includes(q.toLowerCase()));
+$('#tb').innerHTML=list.length?`<table><tr><th>Kode</th>${d.f.map(f=>`<th>${f[1]}</th>`).join('')}<th></th></tr>${list.map(r=>`<tr><td>${esc(r.kode)}</td>${d.f.map(f=>`<td>${cell(f,r[f[0]])}</td>`).join('')}<td><button class="d" onclick="del('${r.id}')">Hapus</button></td></tr>`).join('')}</table>`:'<div class="empty">Belum ada data</div>'}
+const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+async function add(e){e.preventDefault();const o={id:nid(),kode:U.kode};T[tab].f.forEach(f=>o[f[0]]=e.target[f[0]].value.trim());
+try{await mutate(tab,d=>[...d,o]);rows.push(o);toast('Tersimpan ✔');render()}catch(x){toast(x.message)}}
+async function bulk(){const n=[];$('#bulk').value.split('\n').forEach(l=>{const p=l.split(/\t|;/).map(s=>s.trim());if(p.length>=3&&p[2])n.push({id:nid(),kode:U.kode,kelas:p[0],nisn:p[1],nama:p[2]})});
+if(!n.length)return toast('Format tidak terbaca');try{await mutate('siswa',d=>[...d,...n]);rows.push(...n);toast(n.length+' siswa diimpor ✔');render()}catch(x){toast(x.message)}}
+async function del(id){if(!confirm('Hapus data ini?'))return;try{await mutate(tab,d=>d.filter(r=>r.id!=id));rows=rows.filter(r=>r.id!=id);render()}catch(x){toast(x.message)}}
+U?appView():loginView();
+</script></body></html>
