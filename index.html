@@ -50,10 +50,10 @@ function loginView(){$('#app').innerHTML=`<div class="card login"><div class="lo
 async function login(){const nama=$('#nm').value.trim(),kode=$('#ks').value.trim().toUpperCase(),pw=$('#pw').value;
 if(!nama||!kode||!pw)return toast('Lengkapi semua kolom');$('#bt').disabled=true;
 try{if($('#reg').checked){await api({act:'daftar',nama,kode,pw,reg:$('#kd').value.trim()});toast('Akun dibuat ✔')}
-await api({act:'login',nama,kode,pw});U={nama,kode,pw};sessionStorage.setItem('u',JSON.stringify(U));appView()}
+const lr=await api({act:'login',nama,kode,pw});U={nama,kode,pw,sekolah:lr.sekolah};sessionStorage.setItem('u',JSON.stringify(U));appView()}
 catch(e){toast(e.message);$('#bt').disabled=false}}
 function logout(){sessionStorage.removeItem('u');sessionStorage.removeItem('a');U=null;A=null;loginView()}
-function appView(){$('#app').innerHTML=`<div class="hd"><div><h2>🎓 Panel Proktor</h2><small>👤 ${esc(U.nama)} • Kode Sekolah: <b>${esc(U.kode)}</b></small></div><button onclick="logout()">Keluar</button></div>
+function appView(){$('#app').innerHTML=`<div class="hd"><div><h2>🎓 Panel Proktor</h2><small>👤 ${esc(U.nama)} • 🏫 <b>${esc(U.sekolah||U.kode)}</b> (${esc(U.kode)})</small></div><button onclick="logout()">Keluar</button></div>
 <div class="tabs">${Object.entries(T).map(([k,v])=>`<button id="t_${k}" onclick="show('${k}')">${v.l}</button>`).join('')}</div><div id="body"></div>`;show(tab)}
 async function show(t){tab=t;q='';document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.id=='t_'+t));
 $('#body').innerHTML='<div class="card empty">⏳ Memuat data...</div>';
@@ -77,11 +77,19 @@ let A=JSON.parse(sessionStorage.getItem('a')||'null'),AL=[];
 const aapi=o=>api({au:A?.au,ap:A?.ap,...o});
 function adminLoginView(){$('#app').innerHTML=`<div class="card login"><div class="logo">🛡️</div><h1 style="text-align:center">Super User</h1><label>Username</label><input id="au"><label>Password</label><input id="ap" type="password"><div class="row"><button style="width:100%" onclick="adminLogin()">Masuk</button></div><p style="text-align:center;margin:14px 0 0"><a href="#" onclick="loginView();return false">← Login Proktor</a></p></div>`}
 async function adminLogin(){const au=$('#au').value.trim(),ap=$('#ap').value;try{await api({act:'a_login',au,ap});A={au,ap};sessionStorage.setItem('a',JSON.stringify(A));adminView()}catch(e){toast(e.message)}}
-async function adminView(){$('#app').innerHTML=`<div class="hd"><div><h2>🛡️ Super User</h2><small>Kelola akun proktor</small></div><button onclick="logout()">Keluar</button></div>
-<div class="card"><h2>➕ Tambah Proktor</h2><div class="grid"><div><label>Nama User</label><input id="an"></div><div><label>Kode Sekolah</label><input id="ak"></div><div><label>Password</label><input id="apw"></div></div><div class="row"><button onclick="aAdd()">Simpan</button></div></div>
+let SL=[];
+async function adminView(){$('#app').innerHTML=`<div class="hd"><div><h2>🛡️ Super User</h2><small>Kelola sekolah dan akun proktor</small></div><button onclick="logout()">Keluar</button></div>
+<div class="card"><h2>🏫 Sekolah</h2><p class="hint">Setiap kode sekolah punya file data sendiri. Proktor hanya bisa membuka data kode sekolahnya.</p><div class="grid"><div><label>Kode Sekolah</label><input id="sk" placeholder="contoh: SDN01"></div><div><label>Nama Sekolah</label><input id="sn"></div></div><div class="row"><button onclick="sSet()">Simpan Sekolah</button></div><div class="tw" id="stb" style="margin-top:14px"></div></div>
+<div class="card"><h2>➕ Tambah Proktor</h2><div class="grid"><div><label>Nama User</label><input id="an"></div><div><label>Sekolah</label><select id="ak"></select></div><div><label>Password</label><input id="apw"></div></div><div class="row"><button onclick="aAdd()">Simpan</button></div></div>
 <div class="card"><h2>👥 Daftar Proktor</h2><div class="tw" id="atb"><div class="empty">⏳ Memuat...</div></div></div>`;aLoad()}
-async function aLoad(){try{AL=(await aapi({act:'a_list'})).rows;aRender()}catch(e){toast(e.message);if(/super/i.test(e.message))logout()}}
-function aRender(){$('#atb').innerHTML=AL.length?`<table><tr><th>Nama User</th><th>Kode Sekolah</th><th></th></tr>${AL.map((r,i)=>`<tr><td>${esc(r.nama)}</td><td>${esc(r.kode)}</td><td style="white-space:nowrap"><button class="s" style="padding:6px 12px;font-size:13px" onclick="aReset(${i})">Reset Password</button> <button class="d" onclick="aDel(${i})">Hapus</button></td></tr>`).join('')}</table>`:'<div class="empty">Belum ada proktor</div>'}
+async function aLoad(){try{const r=await aapi({act:'a_list'});AL=r.rows;SL=r.sekolah;aRender()}catch(e){toast(e.message);if(/super/i.test(e.message))logout()}}
+function aRender(){const nm=k=>SL.find(s=>s.kode==k)?.nama||'-';
+$('#ak').innerHTML=SL.map(s=>`<option value="${esc(s.kode)}">${esc(s.nama)} (${esc(s.kode)})</option>`).join('')||'<option value="">Tambah sekolah dulu</option>';
+$('#stb').innerHTML=SL.length?`<table><tr><th>Kode</th><th>Nama Sekolah</th><th>Proktor</th><th></th></tr>${SL.map((r,i)=>`<tr><td>${esc(r.kode)}</td><td>${esc(r.nama)}</td><td>${AL.filter(a=>a.kode==r.kode).length}</td><td style="white-space:nowrap"><button class="s" style="padding:6px 12px;font-size:13px" onclick="sRen(${i})">Ganti Nama</button> <button class="d" onclick="sDel(${i})">Hapus</button></td></tr>`).join('')}</table>`:'<div class="empty">Belum ada sekolah</div>';
+$('#atb').innerHTML=AL.length?`<table><tr><th>Nama User</th><th>Sekolah</th><th>Kode</th><th></th></tr>${AL.map((r,i)=>`<tr><td>${esc(r.nama)}</td><td>${esc(nm(r.kode))}</td><td>${esc(r.kode)}</td><td style="white-space:nowrap"><button class="s" style="padding:6px 12px;font-size:13px" onclick="aReset(${i})">Reset Password</button> <button class="d" onclick="aDel(${i})">Hapus</button></td></tr>`).join('')}</table>`:'<div class="empty">Belum ada proktor</div>'}
+async function sSet(){try{await aapi({act:'a_sset',kode:$('#sk').value,sekolah:$('#sn').value});toast('Sekolah tersimpan ✔');adminView()}catch(e){toast(e.message)}}
+async function sRen(i){const r=SL[i],n=prompt('Nama sekolah untuk '+r.kode+':',r.nama);if(!n)return;try{await aapi({act:'a_sset',kode:r.kode,sekolah:n});toast('Nama diganti ✔');aLoad()}catch(e){toast(e.message)}}
+async function sDel(i){const r=SL[i];if(!confirm('Hapus sekolah '+r.nama+' ('+r.kode+') dari daftar? File datanya tetap tersimpan di GitHub.'))return;try{await aapi({act:'a_sdel',kode:r.kode});toast('Sekolah dihapus ✔');aLoad()}catch(e){toast(e.message)}}
 async function aAdd(){try{await aapi({act:'a_add',nama:$('#an').value,kode:$('#ak').value,pw:$('#apw').value});toast('Proktor ditambahkan ✔');adminView()}catch(e){toast(e.message)}}
 async function aReset(i){const r=AL[i],pw=prompt('Password baru untuk '+r.nama+' ('+r.kode+'):');if(!pw)return;try{await aapi({act:'a_reset',nama:r.nama,kode:r.kode,pw});toast('Password diganti ✔')}catch(e){toast(e.message)}}
 async function aDel(i){const r=AL[i];if(!confirm('Hapus akun '+r.nama+' ('+r.kode+')? Data sekolah tetap aman.'))return;try{await aapi({act:'a_del',nama:r.nama,kode:r.kode});toast('Akun dihapus ✔');aLoad()}catch(e){toast(e.message)}}
