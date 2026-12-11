@@ -29,66 +29,49 @@ dialog{border:0;border-radius:20px;padding:22px;max-width:440px;width:92%}dialog
 .gear{position:fixed;top:12px;right:12px;width:44px;height:44px;padding:0;border-radius:50%;font-size:20px}
 </style></head><body>
 <div class="wrap" id="app"></div><div id="toast"></div>
-<dialog id="cfg"><h2>⚙️ Koneksi GitHub</h2>
-<label>Repository (contoh: sekolahku/ujian)</label><input id="c_repo">
-<label>Branch</label><input id="c_br" value="main">
-<label>Token GitHub (izin: Contents – Read & Write)</label><input id="c_tok" type="password">
-<p class="hint">Token hanya disimpan di perangkat ini.</p>
-<div class="row"><button onclick="saveCfg()">Simpan</button><button class="s" onclick="cfg.close()">Batal</button></div></dialog>
 <script>
+const API='GANTI_DENGAN_ALAMAT_SERVER';
 const T={
 siswa:{l:'👩‍🎓 Daftar Siswa',f:[['kelas','Kelas'],['nisn','NISN'],['nama','Nama Siswa']]},
 soal:{l:'📝 Link Soal',f:[['mapel','Mata Pelajaran'],['kelas','Kelas'],['link','Link Soal','url']]},
 jawaban:{l:'✅ Link Jawaban',f:[['mapel','Mata Pelajaran'],['kelas','Kelas'],['link','Link Jawaban','url']]},
 jadwal:{l:'📅 Jadwal Asesmen',f:[['mapel','Mata Pelajaran'],['kelas','Kelas'],['mulai','Waktu Mulai','datetime-local'],['selesai','Waktu Selesai','datetime-local'],['link','Link Soal','url']]}};
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const C=()=>JSON.parse(localStorage.getItem('gh')||'{}'),H=()=>({Authorization:'Bearer '+C().token,Accept:'application/vnd.github+json'});
-const enc=s=>btoa(unescape(encodeURIComponent(s))),dec=s=>decodeURIComponent(escape(atob(s.replace(/\n/g,''))));
 let U=JSON.parse(sessionStorage.getItem('u')||'null'),tab='siswa',rows=[],q='';
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.i);toast.i=setTimeout(()=>t.style.display='none',3500)}
-async function load(n){const c=C();if(!c.token||!c.repo)throw Error('Atur koneksi GitHub dulu (tombol ⚙️).');
-const r=await fetch(`https://api.github.com/repos/${c.repo}/contents/data/${n}.json?ref=${c.branch||'main'}&t=${Date.now()}`,{headers:H()});
-if(r.status==404)return{data:[],sha:null};if(!r.ok)throw Error('GitHub error '+r.status+' – periksa repo & token');
-const j=await r.json();return{data:JSON.parse(dec(j.content)),sha:j.sha}}
-async function mutate(n,fn){const{data,sha}=await load(n),nd=fn(data),c=C();
-const body='[\n'+nd.map(x=>JSON.stringify(x)).join(',\n')+'\n]';
-const r=await fetch(`https://api.github.com/repos/${c.repo}/contents/data/${n}.json`,{method:'PUT',headers:H(),body:JSON.stringify({message:'update '+n,content:enc(body),sha:sha||undefined,branch:c.branch||'main'})});
-if(!r.ok)throw Error('Gagal menyimpan ('+r.status+')');return nd}
-async function hash(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
-function openCfg(){const c=C();$('#c_repo').value=c.repo||'';$('#c_br').value=c.branch||'main';$('#c_tok').value=c.token||'';cfg.showModal()}
-function saveCfg(){localStorage.setItem('gh',JSON.stringify({repo:$('#c_repo').value.trim(),branch:$('#c_br').value.trim()||'main',token:$('#c_tok').value.trim()}));cfg.close();toast('Koneksi disimpan ✔')}
-function loginView(){$('#app').innerHTML=`<button class="gear s" onclick="openCfg()">⚙️</button>
-<div class="card login"><div class="logo">🎓</div><h1 style="text-align:center">Login Proktor</h1><p class="hint" style="text-align:center">Asesmen Daring Sekolah</p>
+async function api(o){if(API.startsWith('GANTI'))throw Error('Alamat server belum diisi di index.html');
+const r=await fetch(API,{method:'POST',headers:{'content-type':'text/plain'},body:JSON.stringify({nama:U?.nama,kode:U?.kode,pw:U?.pw,...o})});
+const j=await r.json();if(j.err)throw Error(j.err);return j}
+function loginView(){$('#app').innerHTML=`<div class="card login"><div class="logo">🎓</div><h1 style="text-align:center">Login Proktor</h1><p class="hint" style="text-align:center">Asesmen Daring Sekolah</p>
 <label>Nama User</label><input id="nm" autocomplete="username"><label>Kode Sekolah</label><input id="ks"><label>Password</label><input id="pw" type="password" autocomplete="current-password">
-<label style="display:flex;gap:8px;align-items:center;font-weight:500"><input id="reg" type="checkbox" style="width:auto"> Belum punya akun (daftarkan saya)</label>
-<div class="row"><button style="width:100%" onclick="login()">Masuk</button></div></div>`}
-async function login(){const nm=$('#nm').value.trim(),ks=$('#ks').value.trim().toUpperCase(),pw=$('#pw').value;
-if(!nm||!ks||!pw)return toast('Lengkapi semua kolom');
-try{const h=await hash(pw),k=a=>a.nama.toLowerCase()==nm.toLowerCase()&&a.kode==ks;
-if($('#reg').checked){let dup=false;await mutate('proktor',d=>{if(d.some(k)){dup=true;return d}return[...d,{nama:nm,kode:ks,hash:h}]});if(dup)return toast('Akun sudah ada, silakan masuk');toast('Akun dibuat ✔')}
-else{const{data}=await load('proktor'),a=data.find(k);if(!a||a.hash!=h)return toast('Nama, kode sekolah, atau password salah')}
-U={nama:nm,kode:ks};sessionStorage.setItem('u',JSON.stringify(U));appView()}catch(e){toast(e.message)}}
+<label style="display:flex;gap:8px;align-items:center;font-weight:500"><input id="reg" type="checkbox" style="width:auto" onchange="$('#rg').style.display=this.checked?'block':'none'"> Belum punya akun (daftarkan saya)</label>
+<div id="rg" style="display:none"><label>Kode Pendaftaran (dari admin sekolah)</label><input id="kd"></div>
+<div class="row"><button id="bt" style="width:100%" onclick="login()">Masuk</button></div></div>`}
+async function login(){const nama=$('#nm').value.trim(),kode=$('#ks').value.trim().toUpperCase(),pw=$('#pw').value;
+if(!nama||!kode||!pw)return toast('Lengkapi semua kolom');$('#bt').disabled=true;
+try{if($('#reg').checked){await api({act:'daftar',nama,kode,pw,reg:$('#kd').value.trim()});toast('Akun dibuat ✔')}
+await api({act:'login',nama,kode,pw});U={nama,kode,pw};sessionStorage.setItem('u',JSON.stringify(U));appView()}
+catch(e){toast(e.message);$('#bt').disabled=false}}
 function logout(){sessionStorage.removeItem('u');U=null;loginView()}
-function appView(){$('#app').innerHTML=`<div class="hd"><div><h2>🎓 Panel Proktor</h2><small>👤 ${esc(U.nama)} • Kode Sekolah: <b>${esc(U.kode)}</b></small></div><div><button onclick="openCfg()">⚙️</button> <button onclick="logout()">Keluar</button></div></div>
+function appView(){$('#app').innerHTML=`<div class="hd"><div><h2>🎓 Panel Proktor</h2><small>👤 ${esc(U.nama)} • Kode Sekolah: <b>${esc(U.kode)}</b></small></div><button onclick="logout()">Keluar</button></div>
 <div class="tabs">${Object.entries(T).map(([k,v])=>`<button id="t_${k}" onclick="show('${k}')">${v.l}</button>`).join('')}</div><div id="body"></div>`;show(tab)}
 async function show(t){tab=t;q='';document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.id=='t_'+t));
 $('#body').innerHTML='<div class="card empty">⏳ Memuat data...</div>';
-try{rows=(await load(t)).data.filter(x=>x.kode==U.kode)}catch(e){toast(e.message);rows=[]}render()}
+try{rows=(await api({act:'list',tabel:t})).rows}catch(e){toast(e.message);rows=[];if(/password/.test(e.message))logout()}render()}
 function cell(f,v){return f[2]=='url'?(v?`<a href="${esc(v)}" target="_blank" rel="noopener">Buka</a>`:''):f[2]=='datetime-local'?esc(String(v).replace('T',' ')):esc(v)}
-function render(){const d=T[tab],list=rows.filter(r=>JSON.stringify(r).toLowerCase().includes(q.toLowerCase()));
+function render(){const d=T[tab];
 $('#body').innerHTML=`<div class="card"><h2>${d.l}</h2><form onsubmit="add(event)"><div class="grid">
 <div><label>Kode Sekolah</label><input value="${esc(U.kode)}" disabled></div>
 ${d.f.map(f=>`<div><label>${f[1]}</label><input name="${f[0]}" type="${f[2]||'text'}" required></div>`).join('')}</div>
 <div class="row"><button>➕ Simpan</button></div></form></div>
 ${tab=='siswa'?`<div class="card"><h2>📋 Tempel dari Excel</h2><p class="hint">Tiap baris: Kelas ⇥ NISN ⇥ Nama (salin 3 kolom dari Excel lalu tempel di sini).</p><textarea id="bulk" rows="4"></textarea><div class="row"><button class="s" onclick="bulk()">Impor Banyak Siswa</button></div></div>`:''}
-<div class="card"><div class="row" style="margin:0 0 12px"><b>${list.length} data</b><input placeholder="🔍 Cari..." value="${esc(q)}" oninput="q=this.value;render2()" style="max-width:260px;margin-left:auto"></div><div class="tw" id="tb"></div></div>`;render2()}
-function render2(){const d=T[tab],list=rows.filter(r=>JSON.stringify(r).toLowerCase().includes(q.toLowerCase()));
-$('#tb').innerHTML=list.length?`<table><tr><th>Kode</th>${d.f.map(f=>`<th>${f[1]}</th>`).join('')}<th></th></tr>${list.map(r=>`<tr><td>${esc(r.kode)}</td>${d.f.map(f=>`<td>${cell(f,r[f[0]])}</td>`).join('')}<td><button class="d" onclick="del('${r.id}')">Hapus</button></td></tr>`).join('')}</table>`:'<div class="empty">Belum ada data</div>'}
-const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-async function add(e){e.preventDefault();const o={id:nid(),kode:U.kode};T[tab].f.forEach(f=>o[f[0]]=e.target[f[0]].value.trim());
-try{await mutate(tab,d=>[...d,o]);rows.push(o);toast('Tersimpan ✔');render()}catch(x){toast(x.message)}}
-async function bulk(){const n=[];$('#bulk').value.split('\n').forEach(l=>{const p=l.split(/\t|;/).map(s=>s.trim());if(p.length>=3&&p[2])n.push({id:nid(),kode:U.kode,kelas:p[0],nisn:p[1],nama:p[2]})});
-if(!n.length)return toast('Format tidak terbaca');try{await mutate('siswa',d=>[...d,...n]);rows.push(...n);toast(n.length+' siswa diimpor ✔');render()}catch(x){toast(x.message)}}
-async function del(id){if(!confirm('Hapus data ini?'))return;try{await mutate(tab,d=>d.filter(r=>r.id!=id));rows=rows.filter(r=>r.id!=id);render()}catch(x){toast(x.message)}}
+<div class="card"><div class="row" style="margin:0 0 12px"><b id="cnt"></b><input placeholder="🔍 Cari..." value="${esc(q)}" oninput="q=this.value;render2()" style="max-width:260px;margin-left:auto"></div><div class="tw" id="tb"></div></div>`;render2()}
+function render2(){const d=T[tab],list=rows.filter(r=>JSON.stringify(r).toLowerCase().includes(q.toLowerCase()));$('#cnt').textContent=list.length+' data';
+$('#tb').innerHTML=list.length?`<table><tr><th>Kode</th>${d.f.map(f=>`<th>${f[1]}</th>`).join('')}<th></th></tr>${list.map(r=>`<tr><td>${esc(r.kode)}</td>${d.f.map(f=>`<td>${cell(f,r[f[0]])}</td>`).join('')}<td><button class="d" onclick="del('${esc(r.id)}')">Hapus</button></td></tr>`).join('')}</table>`:'<div class="empty">Belum ada data</div>'}
+async function add(e){e.preventDefault();const o={};T[tab].f.forEach(f=>o[f[0]]=e.target[f[0]].value.trim());
+try{rows.push(...(await api({act:'add',tabel:tab,items:[o]})).items);toast('Tersimpan ✔');render()}catch(x){toast(x.message)}}
+async function bulk(){const n=[];$('#bulk').value.split('\n').forEach(l=>{const p=l.split(/\t|;/).map(s=>s.trim());if(p.length>=3&&p[2])n.push({kelas:p[0],nisn:p[1],nama:p[2]})});
+if(!n.length)return toast('Format tidak terbaca');try{rows.push(...(await api({act:'add',tabel:'siswa',items:n})).items);toast(n.length+' siswa diimpor ✔');render()}catch(x){toast(x.message)}}
+async function del(id){if(!confirm('Hapus data ini?'))return;try{await api({act:'del',tabel:tab,id});rows=rows.filter(r=>r.id!=id);render2()}catch(x){toast(x.message)}}
 U?appView():loginView();
 </script></body></html>
