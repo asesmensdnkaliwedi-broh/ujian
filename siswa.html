@@ -28,6 +28,22 @@ button.s{background:#fff;color:var(--p);border:2px solid var(--b)}.row{margin:12
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#2d3436;color:#fff;padding:12px 20px;border-radius:14px;display:none;z-index:9;max-width:90%}
 #sc{position:fixed;inset:0;background:#000;z-index:20;flex-direction:column;align-items:center;justify-content:center;gap:14px;display:none}
 #sc video{width:92%;max-width:480px;border-radius:18px}#sc p{color:#fff;margin:0}
+
+body{background:linear-gradient(160deg,#a29bfe 0%,#74b9ff 35%,#81ecec 65%,#ffeaa7 100%) fixed}
+.wrap{position:relative;z-index:1}
+.cf{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0}.cf i{position:absolute;opacity:.45;animation:fl 9s ease-in-out infinite}
+@keyframes fl{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-28px) rotate(180deg)}}
+@media(prefers-reduced-motion:reduce){.cf i{animation:none}}
+.login{margin-top:2vh;padding:14px 18px 20px;border:4px solid #fff}
+.hero{width:100%;height:auto;border-radius:22px;display:block;margin-bottom:8px}
+.login h1{background:linear-gradient(90deg,#e17055,#fdcb6e,#00b894,#0984e3,#6c5ce7);-webkit-background-clip:text;background-clip:text;color:transparent;font-size:32px}
+.ig{display:flex;align-items:stretch;border:3px solid #a29bfe;border-radius:18px;overflow:hidden;margin-top:10px;background:#fff}.ig:focus-within{border-color:#e17055}
+.ig input{border:0;flex:1;min-width:0;border-radius:0}
+.qrb{border-radius:0;flex-direction:column;gap:2px;padding:6px 16px;background:linear-gradient(135deg,#fd79a8,#e17055)}.qrb small{font-size:11px;font-weight:700}
+.row button{background:linear-gradient(135deg,#00b894,#0984e3);font-size:18px;padding:15px;box-shadow:0 6px 16px rgba(9,132,227,.35)}
+.hd{background:linear-gradient(135deg,#fd79a8,#a29bfe 50%,#74b9ff);border:3px solid #fff}
+.av{width:62px;height:62px;border-radius:50%;background:#ffeaa7;overflow:hidden;flex:none;border:3px solid #fff}.av svg{width:100%;height:100%;display:block}
+.empty svg{display:block;margin:0 auto 6px}
 </style></head><body>
 <div class="wrap" id="app"></div><div id="toast"></div>
 <div id="sc"><p>Arahkan kamera ke QR Kartu Siswa</p><video id="vd" playsinline muted></video><button class="s" onclick="stopScan()">Tutup</button></div>
@@ -45,16 +61,31 @@ const stat=r=>{const n=nowStr();return n<r.mulai?'belum':n<=r.selesai?'berlangsu
 const ms=t=>Date.parse(t+':00Z');
 function fmt(x){x=Math.max(0,Math.floor(x/1000));const d=Math.floor(x/86400),h=Math.floor(x%86400/3600),m=Math.floor(x%3600/60),s=x%60;return(d?d+'h ':'')+(h||d?h+'j ':'')+String(m).padStart(2,'0')+'m '+String(s).padStart(2,'0')+'d'}
 function cd(r,s){const n=Date.now()+drift;return s=='belum'?'Mulai dalam '+fmt(ms(r.mulai)-n):s=='berlangsung'?'Sisa waktu '+fmt(ms(r.selesai)-n):'Telah berakhir'}
-function loginView(){clearInterval(tm);$('#app').innerHTML=`<div class="card login"><div class="logo">📝</div><h1>Asesmen Siswa</h1><p class="hint">Masuk dengan NISN</p>
-<input id="ni" inputmode="numeric" placeholder="Ketik NISN" autocomplete="off" onkeydown="if(event.key=='Enter')go(this.value)">
-<div class="row"><button id="bt" onclick="go($('#ni').value)">Masuk</button></div><div class="or">— atau —</div>
-<button class="s" style="width:100%" onclick="scan()">${svg('qr')} Scan QR Kartu Siswa</button></div>`}
+const KIDS=[{t:'boy',hair:'#2d3436',top:'#fff',bot:'#e74c3c',book:'#fdcb6e'},{t:'hijab',hair:'#a29bfe',top:'#fff',bot:'#0984e3',book:'#55efc4'},{t:'girl',hair:'#6d4c41',top:'#fff',bot:'#636e72'},{t:'boy',hair:'#6d4c41',top:'#ffeaa7',bot:'#00b894',skin:'#e6a96e'}];
+const kid=(x,o)=>{const k=o.skin||'#fdcb9e',hd=o.t=='hijab'?`<path d="M-31 60a31 31 0 0 1 62 0v26q-31 12-62 0z" fill="${o.hair}"/><circle cy="60" r="22" fill="${k}"/>`:`<circle cy="58" r="27" fill="${k}"/>`+(o.t=='girl'?`<circle cx="-30" cy="64" r="8" fill="${o.hair}"/><circle cx="30" cy="64" r="8" fill="${o.hair}"/>`:'')+`<path d="M-28 56a28 28 0 0 1 56 0c-8-10-18-12-28-12s-20 2-28 12z" fill="${o.hair}"/>`;
+return`<g transform="translate(${x},0)"><rect x="-15" y="142" width="11" height="16" rx="4" fill="${k}"/><rect x="4" y="142" width="11" height="16" rx="4" fill="${k}"/><ellipse cx="-10" cy="160" rx="10" ry="5" fill="#2d3436"/><ellipse cx="10" cy="160" rx="10" ry="5" fill="#2d3436"/>
+<rect x="-24" y="84" width="48" height="50" rx="14" fill="${o.top}" stroke="#0001"/><rect x="-24" y="118" width="48" height="26" rx="8" fill="${o.bot}"/>
+<rect x="-38" y="90" width="14" height="32" rx="7" fill="${k}" transform="rotate(18 -31 92)"/><rect x="24" y="90" width="14" height="32" rx="7" fill="${k}" transform="rotate(-18 31 92)"/>
+${o.book?`<rect x="-15" y="100" width="30" height="22" rx="3" fill="${o.book}"/><rect x="-15" y="100" width="6" height="22" rx="3" fill="#0003"/>`:''}${hd}
+<circle cx="-9" cy="60" r="3.2" fill="#2d3436"/><circle cx="9" cy="60" r="3.2" fill="#2d3436"/><path d="M-8 69q8 8 16 0" stroke="#2d3436" stroke-width="2.5" fill="none" stroke-linecap="round"/><circle cx="-16" cy="68" r="4" fill="#ff7675" opacity=".5"/><circle cx="16" cy="68" r="4" fill="#ff7675" opacity=".5"/></g>`};
+const kidSvg=(i,vb,w)=>`<svg viewBox="${vb}" width="${w}" xmlns="http://www.w3.org/2000/svg">${kid(0,KIDS[i%4])}</svg>`;
+const avatar=()=>kidSvg([...String(D.siswa.nama)].reduce((a,c)=>a+c.charCodeAt(0),0),'-34 24 68 68',60);
+const hero=()=>`<svg viewBox="0 0 340 190" class="hero" xmlns="http://www.w3.org/2000/svg"><rect width="340" height="190" rx="22" fill="#e3f6ff"/>
+<circle cx="288" cy="36" r="22" fill="#feca57"/><g stroke="#feca57" stroke-width="4" stroke-linecap="round"><path d="M288 4v6M288 62v6M256 36h6M314 36h6M265 13l4 4M307 55l4 4M311 13l-4 4M269 55l-4 4"/></g>
+<g fill="none" stroke-width="9" stroke-linecap="round"><path d="M40 140a130 130 0 0 1 260 0" stroke="#ff7675"/><path d="M52 140a118 118 0 0 1 236 0" stroke="#feca57"/><path d="M64 140a106 106 0 0 1 212 0" stroke="#55efc4"/><path d="M76 140a94 94 0 0 1 188 0" stroke="#74b9ff"/></g>
+<g fill="#fff"><ellipse cx="44" cy="38" rx="26" ry="11"/><ellipse cx="62" cy="32" rx="18" ry="11"/><ellipse cx="236" cy="62" rx="22" ry="9"/></g>
+<path d="M14 176c40-14 80-14 120 0s100 14 192 0v14H14z" fill="#55efc4"/><text x="18" y="60" font-size="20">⭐</text><text x="300" y="120" font-size="20">✏️</text><text x="22" y="120" font-size="18">📚</text>
+<g transform="translate(0,6)">${kid(88,KIDS[0])}${kid(170,KIDS[1])}${kid(252,KIDS[2])}</g></svg>`;
+(()=>{const c=['#ff7675','#feca57','#55efc4','#74b9ff','#a29bfe','#fd79a8'];let h='';for(let i=0;i<16;i++){const z=10+i%3*6;h+=`<i style="left:${(i*37)%100}%;top:${(i*53)%100}%;background:${c[i%6]};width:${z}px;height:${z}px;border-radius:${i%2?'50%':'4px'};animation-delay:${-i*.7}s"></i>`}const d=document.createElement('div');d.className='cf';d.innerHTML=h;document.body.prepend(d)})();
+function loginView(){clearInterval(tm);$('#app').innerHTML=`<div class="card login">${hero()}<h1>Asesmen Siswa</h1><p class="hint">Halo, teman-teman! Masuk dengan NISN-mu 🎒</p>
+<div class="ig"><input id="ni" inputmode="numeric" placeholder="Ketik NISN" autocomplete="off" onkeydown="if(event.key=='Enter')go(this.value)"><button type="button" class="qrb" title="Scan QR Kartu Siswa" onclick="scan()">${svg('qr',26)}<small>Scan QR</small></button></div>
+<div class="row"><button id="bt" onclick="go($('#ni').value)">🚀 Masuk</button></div><p class="hint" style="margin:0">Ketik NISN, atau ketuk ikon QR untuk memindai kartu siswa</p></div>`}
 async function fetchData(q){D=await api({act:'s_jadwal',nisn:q.nisn,kode:q.kode});drift=Date.parse(D.now+'Z')-Date.now();last=Date.now()}
 async function go(v){v=String(v||'').trim();if(!v)return toast('Isi NISN dulu');let kode='',nisn=v;if(v.includes('|'))[kode,nisn]=v.split('|');
 const q={nisn:nisn.trim(),kode:kode.trim().toUpperCase()};
 try{await fetchData(q);sessionStorage.setItem('s',JSON.stringify(q));mainView()}catch(e){toast(e.message)}}
 function logout(){sessionStorage.removeItem('s');D=null;loginView()}
-function mainView(){$('#app').innerHTML=`<div class="hd"><div><b style="font-size:18px">${esc(D.siswa.nama)}</b><small>Kelas ${esc(D.siswa.kelas)} • ${esc(D.sekolah)}</small></div><button onclick="logout()">Keluar</button></div>
+function mainView(){$('#app').innerHTML=`<div class="hd"><div class="av">${avatar()}</div><div style="flex:1;min-width:0"><b style="font-size:18px">${esc(D.siswa.nama)}</b><small>Kelas ${esc(D.siswa.kelas)} • ${esc(D.sekolah)}</small></div><button onclick="logout()">Keluar</button></div>
 <div class="tabs"><button id="m_minggu" onclick="setMode('minggu')">📅 Minggu Ini</button><button id="m_semua" onclick="setMode('semua')">📚 Semua Jadwal</button></div><div id="ls"></div>`;setMode(mode);clearInterval(tm);tm=setInterval(tick,1000)}
 function setMode(m){mode=m;['minggu','semua'].forEach(k=>$('#m_'+k).classList.toggle('on',k==m));render()}
 function list(){let r=D.rows;if(mode=='minggu'){const n=new Date(Date.now()+drift),day=(n.getUTCDay()+6)%7,a=Date.UTC(n.getUTCFullYear(),n.getUTCMonth(),n.getUTCDate()-day),b=a+7*864e5;r=r.filter(x=>ms(x.mulai)>=a&&ms(x.mulai)<b)}return r}
@@ -62,7 +93,7 @@ function render(){const L=list(),T=new Intl.DateTimeFormat('id-ID',{weekday:'lon
 $('#ls').innerHTML=L.length?L.map(r=>{const s=stat(r),[i,lb,c]=ST[s],ok=/^https?:\/\//.test(r.link||''),jw=/^https?:\/\//.test(r.jawaban||'');
 return`<div class="it ${s}"><div class="bd" style="background:${c}">${svg(i,24)}</div><div class="in"><b>${esc(r.mapel)}</b><div class="hint">${T.format(ms(r.mulai))} • ${r.mulai.slice(11,16)}–${r.selesai.slice(11,16)}</div>
 <div class="st" style="color:${c}">${lb} • <span data-c="${esc(r.id)}">${cd(r,s)}</span></div>
-${s=='berlangsung'&&ok?`<a class="btn go" href="${esc(r.link)}" target="_blank" rel="noopener">${svg('ext')} Kerjakan Soal</a>${jw?`<a class="btn s2" href="${esc(r.jawaban)}" target="_blank" rel="noopener">${svg('doc')} Lembar Jawaban</a>`:''}`:`<div class="lk">${svg('lock',14)} Link soal terkunci${s=='lewat'?' (waktu sudah lewat)':' (belum waktunya)'}</div>`}</div></div>`}).join(''):'<div class="card empty">Belum ada jadwal'+(mode=='minggu'?' minggu ini':'')+'.</div>'}
+${s=='berlangsung'&&ok?`<a class="btn go" href="${esc(r.link)}" target="_blank" rel="noopener">${svg('ext')} Kerjakan Soal</a>${jw?`<a class="btn s2" href="${esc(r.jawaban)}" target="_blank" rel="noopener">${svg('doc')} Lembar Jawaban</a>`:''}`:`<div class="lk">${svg('lock',14)} Link soal terkunci${s=='lewat'?' (waktu sudah lewat)':' (belum waktunya)'}</div>`}</div></div>`}).join(''):'<div class="card empty">'+kidSvg(3,'-44 20 88 150',110)+'<p>Belum ada jadwal'+(mode=='minggu'?' minggu ini':'')+'. Yuk istirahat dulu! 🌈</p></div>'}
 async function tick(){if(!D)return;let ch=false;D.rows.forEach(r=>{const s=stat(r);if(s!==r.status)ch=true;const e=document.querySelector('[data-c="'+r.id+'"]');if(e)e.textContent=cd(r,s)});
 if(ch&&Date.now()-last>5000){last=Date.now();try{await fetchData(JSON.parse(sessionStorage.getItem('s')));render()}catch(e){}}}
 async function scan(){try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}})}catch(e){return toast('Kamera tidak bisa dibuka. Izinkan kamera atau ketik NISN.')}
