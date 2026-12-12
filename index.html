@@ -55,19 +55,19 @@ const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>(
 let U=JSON.parse(sessionStorage.getItem('u')||'null'),tab='siswa',rows=[],q='';
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.i);toast.i=setTimeout(()=>t.style.display='none',3500)}
 async function api(o){if(API.startsWith('GANTI'))throw Error('Alamat server belum diisi di index.html');
-const r=await fetch(API,{method:'POST',headers:{'content-type':'text/plain'},body:JSON.stringify({nama:U?.nama,kode:U?.kode,pw:U?.pw,...o})});
+const r=await fetch(API,{method:'POST',headers:{'content-type':'text/plain'},body:JSON.stringify({nip:U?.nip,kode:U?.kode,pw:U?.pw,...o})});
 const j=await r.json();if(j.err)throw Error(j.err);return j}
 function loginView(){$('#app').innerHTML=`<div class="card login"><div class="logo">🎓</div><h1 style="text-align:center">Login Proktor</h1><p class="hint" style="text-align:center">Asesmen Daring Sekolah</p>
-<label>Nama User</label><input id="nm" autocomplete="username"><label>Kode Sekolah</label><input id="ks"><label>Password</label><input id="pw" type="password" autocomplete="current-password">
+<label>NIP</label><input id="nm" autocomplete="username" placeholder="NIP / Username Super User"><label>Password</label><input id="pw" type="password" autocomplete="current-password">
 <label style="display:flex;gap:8px;align-items:center;font-weight:500"><input id="reg" type="checkbox" style="width:auto" onchange="$('#rg').style.display=this.checked?'block':'none'"> Belum punya akun (daftarkan saya)</label>
-<div id="rg" style="display:none"><label>Kode Pendaftaran (dari admin sekolah)</label><input id="kd"></div>
+<div id="rg" style="display:none"><label>Nama Guru</label><input id="gn"><label>Kode Sekolah</label><input id="ks"><label>Kode Pendaftaran (dari admin sekolah)</label><input id="kd"></div>
 <div class="row"><button id="bt" style="width:100%" onclick="login()">Masuk</button></div></div>`}
-async function login(){const nama=$('#nm').value.trim(),kode=$('#ks').value.trim().toUpperCase(),pw=$('#pw').value;
-if(!nama||!pw)return toast('Isi Nama User dan Password');$('#bt').disabled=true;
-try{try{await api({act:'a_login',au:nama,ap:pw});A={au:nama,ap:pw};sessionStorage.setItem('a',JSON.stringify(A));return adminView()}catch(_){}
-if(!kode){$('#bt').disabled=false;return toast('Isi Kode Sekolah')}
-if($('#reg').checked){await api({act:'daftar',nama,kode,pw,reg:$('#kd').value.trim()});toast('Akun dibuat ✔')}
-const lr=await api({act:'login',nama,kode,pw});U={nama,kode,pw,sekolah:lr.sekolah};sessionStorage.setItem('u',JSON.stringify(U));appView()}
+async function login(){const nip=$('#nm').value.trim(),kode=$('#ks').value.trim().toUpperCase(),pw=$('#pw').value;
+if(!nip||!pw)return toast('Isi NIP dan Password');$('#bt').disabled=true;
+try{try{await api({act:'a_login',au:nip,ap:pw});A={au:nip,ap:pw};sessionStorage.setItem('a',JSON.stringify(A));return adminView()}catch(_){}
+if($('#reg').checked){const gn=$('#gn').value.trim();if(!kode||!gn){$('#bt').disabled=false;return toast('Isi Nama Guru dan Kode Sekolah untuk mendaftar')}
+await api({act:'daftar',nip,nama:gn,kode,pw,reg:$('#kd').value.trim()});toast('Akun dibuat ✔')}
+const lr=await api({act:'login',nip,pw});U={nip,nama:lr.nama||nip,kode:lr.kode,pw,sekolah:lr.sekolah};sessionStorage.setItem('u',JSON.stringify(U));appView()}
 catch(e){toast(e.message);$('#bt').disabled=false}}
 function logout(){sessionStorage.removeItem('u');sessionStorage.removeItem('a');U=null;A=null;loginView()}
 function appView(){$('#app').innerHTML=`<div class="hd"><div><h2>${ic('cap','rgba(255,255,255,.25)')}Panel Proktor</h2><small>👤 ${esc(U.nama)} • 🏫 <b>${esc(U.sekolah||U.kode)}</b> (${esc(U.kode)})</small></div><button onclick="logout()">Keluar</button></div>
@@ -82,9 +82,13 @@ $('#body').innerHTML=`<div class="card"><h2>${ic(d.i,d.c)}${d.l}</h2><form onsub
 ${d.f.map(f=>`<div><label>${f[1]}</label><input name="${f[0]}" type="${f[2]||'text'}" required></div>`).join('')}</div>
 <div class="row"><button>➕ Simpan</button></div></form></div>
 ${tab=='siswa'?`<div class="card"><h2>${ic('upload','linear-gradient(135deg,#ff9f43,#feca57)')}Tempel dari Excel</h2><p class="hint">Tiap baris: Kelas ⇥ NISN ⇥ Nama (salin 3 kolom dari Excel lalu tempel di sini).</p><textarea id="bulk" rows="4"></textarea><div class="row"><button class="s" onclick="bulk()">Impor Banyak Siswa</button></div></div>`:''}
-<div class="card"><div class="row" style="margin:0 0 12px"><b id="cnt"></b><input placeholder="🔍 Cari..." value="${esc(q)}" oninput="q=this.value;render2()" style="max-width:260px;margin-left:auto"></div><div class="tw" id="tb"></div></div>`;render2()}
+<div class="card"><div class="row" style="margin:0 0 12px"><b id="cnt"></b>${tab=='siswa'?'<button class="s" onclick="kartu()">🖨️ Cetak Kartu QR</button>':''}<input placeholder="🔍 Cari..." value="${esc(q)}" oninput="q=this.value;render2()" style="max-width:260px;margin-left:auto"></div><div class="tw" id="tb"></div></div>`;render2()}
 function render2(){const d=T[tab],list=rows.filter(r=>JSON.stringify(r).toLowerCase().includes(q.toLowerCase()));$('#cnt').textContent=list.length+' data';
 $('#tb').innerHTML=list.length?`<table><tr><th>Kode</th>${d.f.map(f=>`<th>${f[1]}</th>`).join('')}<th></th></tr>${list.map(r=>`<tr><td>${esc(r.kode)}</td>${d.f.map(f=>`<td>${cell(f,r[f[0]])}</td>`).join('')}<td><button class="d" onclick="del('${esc(r.id)}')">Hapus</button></td></tr>`).join('')}</table>`:'<div class="empty">Belum ada data</div>'}
+async function kartu(){if(!rows.length)return toast('Belum ada siswa');const w=window.open('','_blank');if(!w)return toast('Izinkan pop-up untuk mencetak');
+try{if(!window.QRCode)await new Promise((a,b)=>{const e=document.createElement('script');e.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';e.onload=a;e.onerror=b;document.head.appendChild(e)})}catch(e){w.close();return toast('Gagal memuat pembuat QR (periksa internet)')}
+const box=document.createElement('div'),cards=rows.map(r=>{box.innerHTML='';new QRCode(box,{text:String(r.nisn),width:130,height:130});const u=box.querySelector('canvas').toDataURL();return`<div class="k"><small>${esc(U.sekolah||U.kode)}</small><img src="${u}"><b>${esc(r.nama)}</b><span>Kelas ${esc(r.kelas)} • NISN ${esc(r.nisn)}</span></div>`}).join('');
+w.document.write(`<title>Kartu QR Siswa</title><style>body{font-family:sans-serif;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:10px}.k{border:2px dashed #888;border-radius:12px;padding:10px;text-align:center;break-inside:avoid}.k img{display:block;margin:6px auto}.k b{display:block}.k span,.k small{font-size:12px;color:#555}</style>${cards}`);w.document.close();setTimeout(()=>w.print(),600)}
 async function add(e){e.preventDefault();const o={};T[tab].f.forEach(f=>o[f[0]]=e.target[f[0]].value.trim());
 try{rows.push(...(await api({act:'add',tabel:tab,items:[o]})).items);toast('Tersimpan ✔');render()}catch(x){toast(x.message)}}
 async function bulk(){const n=[];$('#bulk').value.split('\n').forEach(l=>{const p=l.split(/\t|;/).map(s=>s.trim());if(p.length>=3&&p[2])n.push({kelas:p[0],nisn:p[1],nama:p[2]})});
@@ -95,18 +99,18 @@ const aapi=o=>api({au:A?.au,ap:A?.ap,...o});
 let SL=[];
 async function adminView(){$('#app').innerHTML=`<div class="hd"><div><h2>${ic('shield','rgba(255,255,255,.25)')}Super User</h2><small>Kelola sekolah dan akun proktor</small></div><button onclick="logout()">Keluar</button></div>
 <div class="card"><h2>${ic('school','linear-gradient(135deg,#00cec9,#81ecec)')}Sekolah</h2><p class="hint">Setiap kode sekolah punya file data sendiri. Proktor hanya bisa membuka data kode sekolahnya.</p><div class="grid"><div><label>Kode Sekolah</label><input id="sk" placeholder="contoh: SDN01"></div><div><label>Nama Sekolah</label><input id="sn"></div></div><div class="row"><button onclick="sSet()">Simpan Sekolah</button></div><div class="tw" id="stb" style="margin-top:14px"></div></div>
-<div class="card"><h2>${ic('userplus','linear-gradient(135deg,#00b894,#55efc4)')}Tambah Proktor</h2><div class="grid"><div><label>Nama User</label><input id="an"></div><div><label>Sekolah</label><select id="ak"></select></div><div><label>Password</label><input id="apw"></div></div><div class="row"><button onclick="aAdd()">Simpan</button></div></div>
+<div class="card"><h2>${ic('userplus','linear-gradient(135deg,#00b894,#55efc4)')}Tambah Proktor</h2><div class="grid"><div><label>NIP</label><input id="an"></div><div><label>Nama Guru</label><input id="agn"></div><div><label>Sekolah</label><select id="ak"></select></div><div><label>Password</label><input id="apw"></div></div><div class="row"><button onclick="aAdd()">Simpan</button></div></div>
 <div class="card"><h2>${ic('users','linear-gradient(135deg,#6c5ce7,#a29bfe)')}Daftar Proktor</h2><div class="tw" id="atb"><div class="empty">⏳ Memuat...</div></div></div>`;aLoad()}
 async function aLoad(){try{const r=await aapi({act:'a_list'});AL=r.rows;SL=r.sekolah;aRender()}catch(e){toast(e.message);if(/super/i.test(e.message))logout()}}
 function aRender(){const nm=k=>SL.find(s=>s.kode==k)?.nama||'-';
 $('#ak').innerHTML=SL.map(s=>`<option value="${esc(s.kode)}">${esc(s.nama)} (${esc(s.kode)})</option>`).join('')||'<option value="">Tambah sekolah dulu</option>';
 $('#stb').innerHTML=SL.length?`<table><tr><th>Kode</th><th>Nama Sekolah</th><th>Proktor</th><th></th></tr>${SL.map((r,i)=>`<tr><td>${esc(r.kode)}</td><td>${esc(r.nama)}</td><td>${AL.filter(a=>a.kode==r.kode).length}</td><td style="white-space:nowrap"><button class="s" style="padding:6px 12px;font-size:13px" onclick="sRen(${i})">Ganti Nama</button> <button class="d" onclick="sDel(${i})">Hapus</button></td></tr>`).join('')}</table>`:'<div class="empty">Belum ada sekolah</div>';
-$('#atb').innerHTML=AL.length?`<table><tr><th>Nama User</th><th>Sekolah</th><th>Kode</th><th></th></tr>${AL.map((r,i)=>`<tr><td>${esc(r.nama)}</td><td>${esc(nm(r.kode))}</td><td>${esc(r.kode)}</td><td style="white-space:nowrap"><button class="s" style="padding:6px 12px;font-size:13px" onclick="aReset(${i})">Reset Password</button> <button class="d" onclick="aDel(${i})">Hapus</button></td></tr>`).join('')}</table>`:'<div class="empty">Belum ada proktor</div>'}
+$('#atb').innerHTML=AL.length?`<table><tr><th>NIP</th><th>Nama Guru</th><th>Sekolah</th><th></th></tr>${AL.map((r,i)=>`<tr><td>${esc(r.nip||'-')}</td><td>${esc(r.nama)}</td><td>${esc(nm(r.kode))}</td><td style="white-space:nowrap"><button class="s" style="padding:6px 12px;font-size:13px" onclick="aReset(${i})">Reset Password</button> <button class="d" onclick="aDel(${i})">Hapus</button></td></tr>`).join('')}</table>`:'<div class="empty">Belum ada proktor</div>'}
 async function sSet(){try{await aapi({act:'a_sset',kode:$('#sk').value,sekolah:$('#sn').value});toast('Sekolah tersimpan ✔');adminView()}catch(e){toast(e.message)}}
 async function sRen(i){const r=SL[i],n=prompt('Nama sekolah untuk '+r.kode+':',r.nama);if(!n)return;try{await aapi({act:'a_sset',kode:r.kode,sekolah:n});toast('Nama diganti ✔');aLoad()}catch(e){toast(e.message)}}
 async function sDel(i){const r=SL[i];if(!confirm('Hapus sekolah '+r.nama+' ('+r.kode+') dari daftar? File datanya tetap tersimpan di GitHub.'))return;try{await aapi({act:'a_sdel',kode:r.kode});toast('Sekolah dihapus ✔');aLoad()}catch(e){toast(e.message)}}
-async function aAdd(){try{await aapi({act:'a_add',nama:$('#an').value,kode:$('#ak').value,pw:$('#apw').value});toast('Proktor ditambahkan ✔');adminView()}catch(e){toast(e.message)}}
-async function aReset(i){const r=AL[i],pw=prompt('Password baru untuk '+r.nama+' ('+r.kode+'):');if(!pw)return;try{await aapi({act:'a_reset',nama:r.nama,kode:r.kode,pw});toast('Password diganti ✔')}catch(e){toast(e.message)}}
-async function aDel(i){const r=AL[i];if(!confirm('Hapus akun '+r.nama+' ('+r.kode+')? Data sekolah tetap aman.'))return;try{await aapi({act:'a_del',nama:r.nama,kode:r.kode});toast('Akun dihapus ✔');aLoad()}catch(e){toast(e.message)}}
+async function aAdd(){try{await aapi({act:'a_add',nip:$('#an').value,nama:$('#agn').value,kode:$('#ak').value,pw:$('#apw').value});toast('Proktor ditambahkan ✔');adminView()}catch(e){toast(e.message)}}
+async function aReset(i){const r=AL[i],pw=prompt('Password baru untuk '+r.nama+' ('+r.kode+'):');if(!pw)return;try{await aapi({act:'a_reset',nip:r.nip,nama:r.nama,kode:r.kode,pw});toast('Password diganti ✔')}catch(e){toast(e.message)}}
+async function aDel(i){const r=AL[i];if(!confirm('Hapus akun '+r.nama+' ('+r.kode+')? Data sekolah tetap aman.'))return;try{await aapi({act:'a_del',nip:r.nip,nama:r.nama,kode:r.kode});toast('Akun dihapus ✔');aLoad()}catch(e){toast(e.message)}}
 U?appView():A?adminView():loginView();
 </script></body></html>
