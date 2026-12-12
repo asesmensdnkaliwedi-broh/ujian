@@ -31,6 +31,7 @@ dialog{border:0;border-radius:20px;padding:22px;max-width:440px;width:92%}dialog
 .ic svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .tabs button{display:inline-flex;align-items:center}.tabs button .ic{width:28px;height:28px;margin-right:8px}
 h2{display:flex;align-items:center}
+.pwb{position:relative}.pwb input{padding-right:48px}.eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);background:none;color:var(--m);padding:8px;box-shadow:none;line-height:0}
 </style></head><body>
 <div class="wrap" id="app"></div><div id="toast"></div>
 <script>
@@ -57,8 +58,11 @@ function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';cl
 async function api(o){if(API.startsWith('GANTI'))throw Error('Alamat server belum diisi di index.html');
 const r=await fetch(API,{method:'POST',headers:{'content-type':'text/plain'},body:JSON.stringify({nip:U?.nip,kode:U?.kode,pw:U?.pw,...o})});
 const j=await r.json();if(j.err)throw Error(j.err);return j}
+const EYE='<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"/><circle cx="12" cy="12" r="3"/>',EYEOFF='<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><path d="M1 1l22 22"/>';
+const eyeSvg=p=>`<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+function togglePw(b){const i=b.previousElementSibling,show=i.type=='password';i.type=show?'text':'password';b.innerHTML=eyeSvg(show?EYEOFF:EYE);b.title=show?'Sembunyikan password':'Lihat password'}
 function loginView(){$('#app').innerHTML=`<div class="card login"><div class="logo">🎓</div><h1 style="text-align:center">Login Proktor</h1><p class="hint" style="text-align:center">Asesmen Daring Sekolah</p>
-<label>NIP</label><input id="nm" autocomplete="username" placeholder="NIP / Username Super User"><label>Password</label><input id="pw" type="password" autocomplete="current-password">
+<label>NIP</label><input id="nm" autocomplete="username" placeholder="NIP / Username Super User"><label>Password</label><div class="pwb"><input id="pw" type="password" autocomplete="current-password"><button type="button" class="eye" title="Lihat password" onclick="togglePw(this)">${eyeSvg(EYE)}</button></div>
 <label style="display:flex;gap:8px;align-items:center;font-weight:500"><input id="reg" type="checkbox" style="width:auto" onchange="$('#rg').style.display=this.checked?'block':'none'"> Belum punya akun (daftarkan saya)</label>
 <div id="rg" style="display:none"><label>Nama Guru</label><input id="gn"><label>Kode Sekolah</label><input id="ks"><label>Kode Pendaftaran (dari admin sekolah)</label><input id="kd"></div>
 <div class="row"><button id="bt" style="width:100%" onclick="login()">Masuk</button></div></div>`}
